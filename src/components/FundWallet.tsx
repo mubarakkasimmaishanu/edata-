@@ -237,7 +237,7 @@ export default function FundWallet({ currentUser, setCurrentUser, onBack, onRefr
   const [onlineAmount, setOnlineAmount] = useState('2000');
   const grossOnline = parseFloat(onlineAmount || '0') || 0;
   const chargePercent = 0.01;
-  const onlineFee = Math.round(grossOnline * chargePercent * 100) / 100;
+  const onlineFee = grossOnline <= 0 ? 0 : (grossOnline < 5000 ? 50 : Math.round(grossOnline * chargePercent * 100) / 100);
   const netOnlineCredit = Math.max(0, Math.round((grossOnline - onlineFee) * 100) / 100);
   const [onlineSubmitting, setOnlineSubmitting] = useState(false);
 
@@ -493,7 +493,7 @@ export default function FundWallet({ currentUser, setCurrentUser, onBack, onRefr
               <div className="pt-2 border-t border-sky-500/20 flex items-start gap-2 text-[11px] text-amber-300">
                 <Info className="w-3.5 h-3.5 shrink-0 text-amber-400 mt-0.5" />
                 <span>
-                  <strong>Notice:</strong> Minimum funding amount is <strong>₦100</strong>. A 1% transaction charge applies across all amounts (e.g. ₦1,000 transfer credits <strong>₦990.00</strong> to your wallet). Transfers below ₦100 cannot be processed.
+                  <strong>Notice:</strong> Minimum funding amount is <strong>₦100</strong>. A ₦50 transaction charge applies to transfers below ₦5,000 (e.g. ₦1,000 transfer credits <strong>₦950.00</strong> to your wallet), and 1% applies to ₦5,000 and above. Transfers below ₦100 cannot be processed.
                 </span>
               </div>
             </div>
@@ -756,8 +756,8 @@ export default function FundWallet({ currentUser, setCurrentUser, onBack, onRefr
                 <Info className="w-3.5 h-3.5 shrink-0 text-amber-400 mt-0.5" />
                 <span>
                   {gateway === 'paystack'
-                    ? 'A 1.5% transaction charge applies to Paystack checkout.'
-                    : 'A 1% transaction charge applies to Payvessel checkout.'}
+                    ? 'A ₦50 transaction charge applies below ₦5,000 (1.5% for ₦5,000 and above).'
+                    : 'A ₦50 transaction charge applies below ₦5,000 (1% for ₦5,000 and above).'}
                 </span>
               </div>
             </div>
@@ -772,7 +772,7 @@ export default function FundWallet({ currentUser, setCurrentUser, onBack, onRefr
                       <span className="text-xs font-black text-white font-display">Payvessel Instant Transfer</span>
                       <span className="text-[9px] font-bold bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full">Active</span>
                     </div>
-                    <span className="text-[10px] text-sky-400 font-bold">1% charge</span>
+                    <span className="text-[10px] text-sky-400 font-bold">{grossOnline < 5000 ? '₦50 charge' : '1% charge'}</span>
                   </div>
                   <p className="text-[10px] text-slate-400 leading-tight">Instant Bank Transfer & USSD Checkout</p>
                 </div>
@@ -816,7 +816,7 @@ export default function FundWallet({ currentUser, setCurrentUser, onBack, onRefr
                 </div>
                 <div className="flex justify-between items-center text-amber-400">
                   <span className="flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5" /> {(chargePercent * 100).toFixed(1)}% Transaction Charge:
+                    <Info className="w-3.5 h-3.5" /> {grossOnline < 5000 ? '₦50' : `${(chargePercent * 100).toFixed(1)}%`} Transaction Charge:
                   </span>
                   <span className="font-mono font-bold">-₦{onlineFee.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>

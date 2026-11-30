@@ -656,7 +656,7 @@ export default function TransactionHistory({ transactions, onBack, onNavigate }:
                 </span>
               </div>
 
-              {/* 1% Charge Breakdown for Funding Transactions */}
+              {/* Charge Breakdown for Funding Transactions */}
               {activeReceipt.fee && activeReceipt.fee > 0 ? (
                 <>
                   <div className="flex justify-between items-center py-0.5 border-b border-slate-100 dark:border-slate-800/80">
@@ -666,7 +666,9 @@ export default function TransactionHistory({ transactions, onBack, onNavigate }:
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-0.5 border-b border-slate-100 dark:border-slate-800/80">
-                    <span className="text-amber-500 font-medium">1% Bank Charge</span>
+                    <span className="text-amber-500 font-medium">
+                      {(activeReceipt.grossAmount || (activeReceipt.amount + activeReceipt.fee)) < 5000 ? 'Bank Charge (₦50)' : '1% Bank Charge'}
+                    </span>
                     <span className="font-mono font-bold text-amber-500">
                       -₦{formatMoney(activeReceipt.fee)}
                     </span>
