@@ -3,8 +3,12 @@ import { UserProfile } from '../types';
 import {
   ChevronLeft, Key, KeyRound, Lock, LogOut, Camera, User, Mail, Phone, MessageCircle, Copy, Check,
   Fingerprint, ShieldCheck, ShieldAlert, FileText, Trash2, Edit3, Sparkles, ChevronRight, Sun, Moon,
-  Eye, EyeOff, Shield, Landmark, CreditCard, Building2
+  Eye, EyeOff, Shield, Landmark, CreditCard, Building2, ExternalLink
 } from 'lucide-react';
+import { FaWhatsapp } from 'react-icons/fa6';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
+import { DEFAULT_WHATSAPP_CHANNEL_URL } from '../utils/supportInfo';
 import { useToast } from './Toast';
 import { useTheme } from '../context/ThemeContext';
 import { api, resolveImageUrl } from '../services/api';
@@ -32,9 +36,26 @@ interface ProfileSettingsProps {
   onBack: () => void;
   onLogout: () => void;
   onNavigate?: (view: string) => void;
+  whatsappChannelUrl?: string;
+  whatsappChannelJoined?: boolean;
+  onJoinWhatsappChannel?: (source?: string) => void;
 }
 
-export default function ProfileSettings({ currentUser, setCurrentUser, onBack, onLogout, onNavigate }: ProfileSettingsProps) {
+const OfficialWhatsApp = ({ className = 'w-6 h-6' }: { className?: string }) => {
+  const Icon = FaWhatsapp as any;
+  return <Icon className={className} />;
+};
+
+export default function ProfileSettings({
+  currentUser,
+  setCurrentUser,
+  onBack,
+  onLogout,
+  onNavigate,
+  whatsappChannelUrl,
+  whatsappChannelJoined,
+  onJoinWhatsappChannel,
+}: ProfileSettingsProps) {
   const toast = useToast();
   const { theme, toggleTheme, setTheme } = useTheme();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -86,6 +107,11 @@ export default function ProfileSettings({ currentUser, setCurrentUser, onBack, o
               account_number_masked: d.account_number_masked || prev.account_number_masked || '',
               account_name: d.account_name || prev.account_name || '',
               has_bank_account: Boolean(d.has_bank_account ?? prev.has_bank_account ?? (d.bank_name || d.account_number_masked)),
+              whatsappChannelJoined: Boolean(
+                d.whatsapp_channel_joined ?? d.whatsapp_channel?.joined ?? prev.whatsappChannelJoined
+              ),
+              whatsappChannelUrl: d.whatsapp_channel?.channel_url || prev.whatsappChannelUrl,
+              whatsapp_channel: d.whatsapp_channel || prev.whatsapp_channel,
             };
             try {
               localStorage.setItem('edata_current_user', JSON.stringify(next));
@@ -526,6 +552,53 @@ export default function ProfileSettings({ currentUser, setCurrentUser, onBack, o
             </div>
           </button>
         )}
+
+        {/* ── OFFICIAL WHATSAPP CHANNEL LINK ── */}
+        {(() => {
+          const isChannelJoined = Boolean(whatsappChannelJoined || currentUser.whatsappChannelJoined);
+          const resolvedChannelUrl =
+            whatsappChannelUrl || currentUser.whatsappChannelUrl || DEFAULT_WHATSAPP_CHANNEL_URL;
+
+          const handleOpenWhatsappChannel = () => {
+            if (Capacitor.isNativePlatform()) {
+              Browser.open({ url: resolvedChannelUrl }).catch(() => {
+                window.open(resolvedChannelUrl, '_blank', 'noopener,noreferrer');
+              });
+            } else {
+              window.open(resolvedChannelUrl, '_blank', 'noopener,noreferrer');
+            }
+            onJoinWhatsappChannel?.('profile_menu');
+          };
+
+          return (
+            <button
+              type="button"
+              onClick={handleOpenWhatsappChannel}
+              className="w-full bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80 hover:border-emerald-500/40 rounded-3xl p-4 shadow-xl transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left cursor-pointer group"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-[#25D366] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <OfficialWhatsApp className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-black text-white font-display">WhatsApp Channel</h3>
+                    <span className="text-[9.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono">
+                      {isChannelJoined ? 'Joined ✓' : 'Official'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">
+                    Get instant rate updates, promos &amp; eData announcements
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0 text-emerald-400 text-xs font-bold font-display group-hover:translate-x-0.5 transition-transform">
+                <span className="hidden sm:inline">{isChannelJoined ? 'Open' : 'Join'}</span>
+                <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-emerald-400" />
+              </div>
+            </button>
+          );
+        })()}
 
         {/* ── PERSONAL INFORMATION Section ── */}
         <section className="space-y-3">

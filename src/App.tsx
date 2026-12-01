@@ -2,10 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider, useToast } from './components/Toast';
 import { INITIAL_SUBSCRIBERS, INITIAL_PRODUCTS, INITIAL_TRANSACTIONS, DEFAULT_USER } from './data';
-import { UserProfile, ProductItem, Transaction, QuickAction, PlanTypeItem, PopupBanner as PopupBannerType } from './types';
+import { UserProfile, ProductItem, Transaction, QuickAction, PlanTypeItem, PopupBanner as PopupBannerType, WhatsappChannelStatus } from './types';
 import { api, getAuthToken, setAuthToken, API_BASE_URL, resolveImageUrl } from './services/api';
 import { runBackHandlers } from './utils/backHandler';
 import PopupBanner from './components/PopupBanner';
+import WhatsAppChannelModal from './components/WhatsAppChannelModal';
+import { DEFAULT_WHATSAPP_CHANNEL_URL } from './utils/supportInfo';
 import ContactInfoModal, { PersonalAndKycPayload } from './components/ContactInfoModal';
 import { ContactPromptData } from './types';
 import { AppVersionData } from './types';
@@ -17,6 +19,7 @@ import { initDeepLinking, onReferralCaptured } from './services/deepLink';
 import { initChatwoot, syncChatwootUser, clearChatwootIdentity, openChatwoot } from './services/chatwootService';
 import { MessageCircle } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -292,6 +295,13 @@ function MainApp() {
   const sessionDismissedPopupsRef = useRef<Set<string>>(new Set());
   const [contactPromptData, setContactPromptData] = useState<ContactPromptData | null>(null);
   const [contactPromptDismissed, setContactPromptDismissed] = useState(false);
+
+  // ── Smart WhatsApp Channel Promotion State ──
+  const [whatsappChannelStatus, setWhatsappChannelStatus] = useState<WhatsappChannelStatus | null>(null);
+  const [pendingWhatsappChannelEvent, setPendingWhatsappChannelEvent] = useState<'transaction' | 'wallet_funding' | null>(null);
+  const whatsappChannelSessionPromptedRef = useRef<boolean>(false);
+  const whatsappChannelShownLoggedRef = useRef<boolean>(false);
+  const hasHydratedWalletRef = useRef<boolean>(false);
   const [currentUser, setCurrentUser] = useState<UserProfile>(() => {
     try {
       const saved = localStorage.getItem('edata_current_user');
@@ -731,6 +741,12 @@ function MainApp() {
       setContactPromptData(incomingPrompt);
     }
 
+    const incomingWaChannel: WhatsappChannelStatus | null =
+      profileRes?.data?.whatsapp_channel || walletRes?.data?.whatsapp_channel || user?.whatsapp_channel || null;
+    if (incomingWaChannel) {
+      setWhatsappChannelStatus(incomingWaChannel);
+    }
+
     const parsedBalance = (extractedBalance !== null && !isNaN(extractedBalance))
       ? extractedBalance
       : currentUser.walletBalance;
@@ -846,7 +862,18 @@ function MainApp() {
       picture: resolveImageUrl(user.picture || user.photo || user.avatar) || currentUser.picture || null,
       virtualAccount: primaryVAccount,
       virtualAccounts: vAccounts,
+      whatsappChannelJoined: incomingWaChannel
+        ? Boolean(incomingWaChannel.joined)
+        : (user.whatsapp_channel_joined !== undefined
+            ? Boolean(user.whatsapp_channel_joined)
+            : currentUser.whatsappChannelJoined),
+      whatsappChannelUrl: incomingWaChannel?.channel_url || currentUser.whatsappChannelUrl || DEFAULT_WHATSAPP_CHANNEL_URL,
+      whatsapp_channel: incomingWaChannel || currentUser.whatsapp_channel,
     };
+
+    if (extractedBalance !== null) {
+      hasHydratedWalletRef.current = true;
+    }
 
     handleSetCurrentUser(syncedUser);
   };
@@ -944,6 +971,11 @@ function MainApp() {
       setAuthToken(null);
       setPinScreenMode(null);
       setActiveQuickAction(null);
+      setWhatsappChannelStatus(null);
+      setPendingWhatsappChannelEvent(null);
+      whatsappChannelSessionPromptedRef.current = false;
+      whatsappChannelShownLoggedRef.current = false;
+      hasHydratedWalletRef.current = false;
       setCurrentScreen('auth');
       setActiveView('dashboard');
       setViewHistory(['dashboard']);
@@ -993,26 +1025,22 @@ function MainApp() {
       if (walletRes && walletRes.success !== false) {
         const walletData = walletRes.data || walletRes;
         if (walletData && (walletData.main_wallet !== undefined || walletData.balance !== undefined)) {
+          const prevUser = currentUserRef.current;
+          const mainW = parseFloat(walletData?.main_wallet ?? walletData?.balance ?? prevUser.mainWallet ?? 0);
+          const commW = walletData?.commission_wallet !== undefined ? parseFloat(walletData.commission_wallet) : (prevUser.commissionWallet ?? 0);
+          const bonusW = walletData?.bonus_wallet !== undefined ? parseFloat(walletData.bonus_wallet) : (prevUser.bonusWallet ?? 0);
+          const bonusExp = walletData?.bonus_expires_at !== undefined ? walletData.bonus_expires_at : (prevUser.bonusExpiresAt ?? null);
+          const totalEff = parseFloat(walletData?.total_effective_balance ?? (mainW + commW + bonusW));
+          const newBalance = totalEff > 0 ? totalEff : mainW;
+
+          const prevTotal = prevUser.totalEffectiveBalance ?? prevUser.walletBalance;
+          const balanceChanged = Math.abs(newBalance - prevTotal) > 0.01 || Math.abs(mainW - (prevUser.mainWallet ?? 0)) > 0.01;
+          const walletJustFunded = hasHydratedWalletRef.current && (
+            (newBalance - prevTotal) > 0.01 || (mainW - (prevUser.mainWallet ?? 0)) > 0.01
+          );
+          hasHydratedWalletRef.current = true;
+
           setCurrentUser(prev => {
-            const mainW = parseFloat(walletData?.main_wallet ?? walletData?.balance ?? prev.mainWallet ?? 0);
-            const commW = walletData?.commission_wallet !== undefined ? parseFloat(walletData.commission_wallet) : (prev.commissionWallet ?? 0);
-            const bonusW = walletData?.bonus_wallet !== undefined ? parseFloat(walletData.bonus_wallet) : (prev.bonusWallet ?? 0);
-            const bonusExp = walletData?.bonus_expires_at !== undefined ? walletData.bonus_expires_at : (prev.bonusExpiresAt ?? null);
-            const totalEff = parseFloat(walletData?.total_effective_balance ?? (mainW + commW + bonusW));
-            const newBalance = totalEff > 0 ? totalEff : mainW;
-
-            const prevTotal = prev.totalEffectiveBalance ?? prev.walletBalance;
-            const balanceChanged = Math.abs(newBalance - prevTotal) > 0.01 || Math.abs(mainW - (prev.mainWallet ?? 0)) > 0.01;
-            const walletJustFunded = (newBalance - prevTotal) > 0.01 || (mainW - (prev.mainWallet ?? 0)) > 0.01;
-            if (balanceChanged) {
-              if (walletJustFunded) {
-                setContactPromptDismissed(false);
-              }
-              syncProfileAndWallet(true);
-              syncTransactions(true);
-              syncNotifications(true);
-            }
-
             const updated: UserProfile = {
               ...prev,
               walletBalance: newBalance,
@@ -1027,6 +1055,18 @@ function MainApp() {
             } catch { }
             return updated;
           });
+
+          if (balanceChanged) {
+            if (walletJustFunded) {
+              setContactPromptDismissed(false);
+              setTimeout(() => {
+                void triggerWhatsappChannelCheck('wallet_funding');
+              }, 400);
+            }
+            syncProfileAndWallet(true);
+            syncTransactions(true);
+            syncNotifications(true);
+          }
         }
       } else {
         console.warn('[eData Wallet Sync] /api/wallet returned failure:', walletRes);
@@ -1254,6 +1294,143 @@ function MainApp() {
     setContactPromptDismissed(true);
   };
 
+  const openExternalUrl = (url: string) => {
+    if (!url) return;
+    if (Capacitor.isNativePlatform()) {
+      Browser.open({ url }).catch(() => {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const triggerWhatsappChannelCheck = async (eventType: 'transaction' | 'wallet_funding') => {
+    if (!getAuthToken() || currentScreen !== 'app') return;
+    if (whatsappChannelStatus?.joined || currentUserRef.current.whatsappChannelJoined || whatsappChannelSessionPromptedRef.current) {
+      return;
+    }
+
+    try {
+      const res = await api.getWhatsappChannelStatus(true);
+      const statusData: WhatsappChannelStatus | null = res?.data || null;
+      if (statusData) {
+        setWhatsappChannelStatus(statusData);
+        handleSetCurrentUser((prev) => ({
+          ...prev,
+          whatsappChannelJoined: Boolean(statusData.joined),
+          whatsappChannelUrl: statusData.channel_url || prev.whatsappChannelUrl || DEFAULT_WHATSAPP_CHANNEL_URL,
+          whatsapp_channel: statusData,
+        }));
+        if (!statusData.joined && statusData.should_show) {
+          whatsappChannelShownLoggedRef.current = false;
+          setPendingWhatsappChannelEvent(eventType);
+        }
+      }
+    } catch {
+      // Non-blocking
+    }
+  };
+
+  const handleTransactionCompleted = () => {
+    handleGlobalRefresh();
+    void triggerWhatsappChannelCheck('transaction');
+  };
+
+  const handleJoinWhatsappChannel = (source: string = 'banner', openLink: boolean = false) => {
+    const channelUrl =
+      whatsappChannelStatus?.channel_url ||
+      currentUserRef.current.whatsappChannelUrl ||
+      DEFAULT_WHATSAPP_CHANNEL_URL;
+
+    if (openLink) {
+      openExternalUrl(channelUrl);
+    }
+
+    whatsappChannelSessionPromptedRef.current = true;
+    setPendingWhatsappChannelEvent(null);
+    currentUserRef.current = {
+      ...currentUserRef.current,
+      whatsappChannelJoined: true,
+      whatsappChannelUrl: channelUrl,
+    };
+    setWhatsappChannelStatus((prev) => ({
+      channel_url: channelUrl,
+      joined: true,
+      joined_at: prev?.joined_at || new Date().toISOString(),
+      prompt_count: prev?.prompt_count ?? 0,
+      last_prompted_at: prev?.last_prompted_at ?? null,
+      cooldown_hours: prev?.cooldown_hours ?? 0,
+      eligible_now: false,
+      should_show: false,
+      next_eligible_at: null,
+    }));
+    handleSetCurrentUser((prev) => ({
+      ...prev,
+      whatsappChannelJoined: true,
+      whatsappChannelUrl: channelUrl,
+    }));
+
+    api.updateWhatsappChannelStatus('joined', source).then((res) => {
+      if (res?.success && res?.data) {
+        setWhatsappChannelStatus(res.data);
+      }
+    }).catch(() => {});
+
+    if (source === 'banner') {
+      toast.success('Thanks for joining the eData WhatsApp Channel!');
+    }
+  };
+
+  const handleAlreadyJoinedWhatsappChannel = () => {
+    const channelUrl =
+      whatsappChannelStatus?.channel_url ||
+      currentUserRef.current.whatsappChannelUrl ||
+      DEFAULT_WHATSAPP_CHANNEL_URL;
+
+    whatsappChannelSessionPromptedRef.current = true;
+    setPendingWhatsappChannelEvent(null);
+    currentUserRef.current = {
+      ...currentUserRef.current,
+      whatsappChannelJoined: true,
+      whatsappChannelUrl: channelUrl,
+    };
+    setWhatsappChannelStatus((prev) => ({
+      channel_url: channelUrl,
+      joined: true,
+      joined_at: prev?.joined_at || new Date().toISOString(),
+      prompt_count: prev?.prompt_count ?? 0,
+      last_prompted_at: prev?.last_prompted_at ?? null,
+      cooldown_hours: prev?.cooldown_hours ?? 0,
+      eligible_now: false,
+      should_show: false,
+      next_eligible_at: null,
+    }));
+    handleSetCurrentUser((prev) => ({
+      ...prev,
+      whatsappChannelJoined: true,
+      whatsappChannelUrl: channelUrl,
+    }));
+
+    api.updateWhatsappChannelStatus('already_joined', 'banner').then((res) => {
+      if (res?.success && res?.data) {
+        setWhatsappChannelStatus(res.data);
+      }
+    }).catch(() => {});
+
+    toast.success("Got it! We've recorded your status and won't show this reminder again.");
+  };
+
+  const handleDismissWhatsappChannel = () => {
+    whatsappChannelSessionPromptedRef.current = true;
+    setPendingWhatsappChannelEvent(null);
+    api.updateWhatsappChannelStatus('dismissed', 'banner').then((res) => {
+      if (res?.success && res?.data) {
+        setWhatsappChannelStatus(res.data);
+      }
+    }).catch(() => {});
+  };
+
   const handlePopupDismiss = () => {
     if (!activePopup) return;
     const key = popupKey(activePopup);
@@ -1305,6 +1482,11 @@ function MainApp() {
       return;
     }
 
+    // If the admin popup points to the official WhatsApp Channel, permanently record join status
+    if (url.toLowerCase().includes('whatsapp.com/channel')) {
+      handleJoinWhatsappChannel('popup', false);
+    }
+
     // External / Store URL — route through platform-aware openStoreLink so iOS
     // always opens Apple App Store and Android opens Google Play Store.
     openStoreLink(url);
@@ -1345,6 +1527,11 @@ function MainApp() {
 
   const handleLoginSuccess = (token: string) => {
     setAuthToken(token);
+    setWhatsappChannelStatus(null);
+    setPendingWhatsappChannelEvent(null);
+    whatsappChannelSessionPromptedRef.current = false;
+    whatsappChannelShownLoggedRef.current = false;
+    hasHydratedWalletRef.current = false;
     setCurrentScreen('app');
     setActiveView('dashboard');
     setViewHistory(['dashboard']);
@@ -1382,6 +1569,11 @@ function MainApp() {
     clearChatwootIdentity();
     setActivePopup(null);
     setPopups([]);
+    setWhatsappChannelStatus(null);
+    setPendingWhatsappChannelEvent(null);
+    whatsappChannelSessionPromptedRef.current = false;
+    whatsappChannelShownLoggedRef.current = false;
+    hasHydratedWalletRef.current = false;
     setCurrentUser(DEFAULT_USER);
     setTransactions([]);
     setApiStatus('offline');
@@ -1592,6 +1784,41 @@ function MainApp() {
     return res;
   };
 
+  const isForceUpdateVisible = Boolean(
+    appUpdateData &&
+    appUpdateData.update_required &&
+    (appUpdateData.update_type === 'FORCE' || (!isUpdateDismissed && appUpdateData.update_type === 'FLEXIBLE'))
+  );
+
+  const isContactPromptVisible = Boolean(
+    (contactPromptData?.should_show_nin_prompt ?? contactPromptData?.should_show) &&
+    !contactPromptDismissed &&
+    currentScreen === 'app'
+  );
+
+  const showWhatsappChannelBanner = Boolean(
+    pendingWhatsappChannelEvent &&
+    currentScreen === 'app' &&
+    !whatsappChannelStatus?.joined &&
+    !currentUser.whatsappChannelJoined &&
+    !pinScreenMode &&
+    !activePopup &&
+    !isContactPromptVisible &&
+    !isForceUpdateVisible
+  );
+
+  useEffect(() => {
+    if (showWhatsappChannelBanner && !whatsappChannelShownLoggedRef.current) {
+      whatsappChannelShownLoggedRef.current = true;
+      whatsappChannelSessionPromptedRef.current = true;
+      api.updateWhatsappChannelStatus('shown', 'banner').then((res) => {
+        if (res?.success && res?.data) {
+          setWhatsappChannelStatus(res.data);
+        }
+      }).catch(() => {});
+    }
+  }, [showWhatsappChannelBanner]);
+
   return (
     <>
       <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans selection:bg-sky-500 selection:text-white">
@@ -1651,7 +1878,7 @@ function MainApp() {
                     products={products}
                     initialNetwork={preselectedNetwork}
                     onBack={handleGoBack}
-                    onSuccess={handleGlobalRefresh}
+                    onSuccess={handleTransactionCompleted}
                   />
                 )}
 
@@ -1663,7 +1890,7 @@ function MainApp() {
                     initialNetwork={preselectedNetwork}
                     initialPlanId={preselectedPlanId}
                     onBack={handleGoBack}
-                    onSuccess={handleGlobalRefresh}
+                    onSuccess={handleTransactionCompleted}
                   />
                 )}
 
@@ -1674,7 +1901,7 @@ function MainApp() {
                     initialProvider={preselectedNetwork}
                     initialPlanId={preselectedPlanId}
                     onBack={handleGoBack}
-                    onSuccess={handleGlobalRefresh}
+                    onSuccess={handleTransactionCompleted}
                   />
                 )}
 
@@ -1684,7 +1911,7 @@ function MainApp() {
                     products={products}
                     initialDisco={preselectedNetwork}
                     onBack={handleGoBack}
-                    onSuccess={handleGlobalRefresh}
+                    onSuccess={handleTransactionCompleted}
                   />
                 )}
 
@@ -1694,7 +1921,7 @@ function MainApp() {
                     products={products}
                     initialProvider={preselectedNetwork}
                     onBack={handleGoBack}
-                    onSuccess={handleGlobalRefresh}
+                    onSuccess={handleTransactionCompleted}
                   />
                 )}
 
@@ -1703,7 +1930,7 @@ function MainApp() {
                     currentUser={currentUser}
                     products={products}
                     onBack={handleGoBack}
-                    onSuccess={handleGlobalRefresh}
+                    onSuccess={handleTransactionCompleted}
                   />
                 )}
 
@@ -1713,6 +1940,10 @@ function MainApp() {
                     setCurrentUser={setCurrentUser}
                     onBack={handleGoBack}
                     onRefreshWallet={handleGlobalRefresh}
+                    onFundingCompleted={() => {
+                      handleGlobalRefresh();
+                      void triggerWhatsappChannelCheck('wallet_funding');
+                    }}
                   />
                 )}
 
@@ -1731,6 +1962,17 @@ function MainApp() {
                     onBack={handleGoBack}
                     onLogout={handleLogout}
                     onNavigate={handleNavigate}
+                    whatsappChannelUrl={
+                      whatsappChannelStatus?.channel_url ||
+                      currentUser.whatsappChannelUrl ||
+                      DEFAULT_WHATSAPP_CHANNEL_URL
+                    }
+                    whatsappChannelJoined={Boolean(
+                      whatsappChannelStatus?.joined || currentUser.whatsappChannelJoined
+                    )}
+                    onJoinWhatsappChannel={(src) =>
+                      handleJoinWhatsappChannel(src || 'profile_menu', false)
+                    }
                   />
                 )}
 
@@ -1738,7 +1980,7 @@ function MainApp() {
                   <ResellerUpgrade
                     currentUser={currentUser}
                     onBack={handleGoBack}
-                    onSuccess={handleGlobalRefresh}
+                    onSuccess={handleTransactionCompleted}
                     onNavigate={handleNavigate}
                   />
                 )}
@@ -1769,7 +2011,7 @@ function MainApp() {
                     currentUser={currentUser}
                     onBack={handleGoBack}
                     onNavigate={navigateTo}
-                    onRefreshWallet={handleGlobalRefresh}
+                    onRefreshWallet={handleTransactionCompleted}
                   />
                 )}
 
@@ -1778,7 +2020,7 @@ function MainApp() {
                     currentUser={currentUser}
                     onBack={handleGoBack}
                     onNavigate={navigateTo}
-                    onRefreshWallet={handleGlobalRefresh}
+                    onRefreshWallet={handleTransactionCompleted}
                   />
                 )}
 
@@ -1787,7 +2029,7 @@ function MainApp() {
                     currentUser={currentUser}
                     onBack={handleGoBack}
                     onNavigate={navigateTo}
-                    onRefreshWallet={handleGlobalRefresh}
+                    onRefreshWallet={handleTransactionCompleted}
                   />
                 )}
 
@@ -1796,7 +2038,7 @@ function MainApp() {
                     currentUser={currentUser}
                     onBack={handleGoBack}
                     onNavigate={navigateTo}
-                    onRefreshWallet={handleGlobalRefresh}
+                    onRefreshWallet={handleTransactionCompleted}
                   />
                 )}
 
@@ -1805,7 +2047,7 @@ function MainApp() {
                     currentUser={currentUser}
                     onBack={handleGoBack}
                     onNavigate={navigateTo}
-                    onRefreshWallet={handleGlobalRefresh}
+                    onRefreshWallet={handleTransactionCompleted}
                   />
                 )}
 
@@ -1814,7 +2056,7 @@ function MainApp() {
                     currentUser={currentUser}
                     onBack={handleGoBack}
                     onNavigate={navigateTo}
-                    onRefreshWallet={handleGlobalRefresh}
+                    onRefreshWallet={handleTransactionCompleted}
                   />
                 )}
 
@@ -1874,7 +2116,7 @@ function MainApp() {
                     } else {
                       setPinScreenMode(null);
                       setActiveQuickAction(null);
-                      handleGlobalRefresh();
+                      handleTransactionCompleted();
                     }
                   }}
                   onSubmitPurchase={handleConfirmQuickActionPurchase}
@@ -1954,6 +2196,19 @@ function MainApp() {
             onDismiss={handleDismissContactPrompt}
           />
         )}
+
+        <WhatsAppChannelModal
+          isOpen={showWhatsappChannelBanner}
+          channelUrl={
+            whatsappChannelStatus?.channel_url ||
+            currentUser.whatsappChannelUrl ||
+            DEFAULT_WHATSAPP_CHANNEL_URL
+          }
+          triggerEvent={pendingWhatsappChannelEvent}
+          onJoin={() => handleJoinWhatsappChannel('banner', true)}
+          onAlreadyJoined={handleAlreadyJoinedWhatsappChannel}
+          onDismiss={handleDismissWhatsappChannel}
+        />
       </div>
     </>
   );

@@ -28,6 +28,18 @@ export interface ContactPromptData {
   dismiss_button_label?: string;
 }
 
+export interface WhatsappChannelStatus {
+  channel_url: string;
+  joined: boolean;
+  joined_at?: string | null;
+  prompt_count: number;
+  last_prompted_at?: string | null;
+  cooldown_hours?: number;
+  eligible_now?: boolean;
+  should_show: boolean;
+  next_eligible_at?: string | null;
+}
+
 export interface UserProfile {
   id?: number | string;
   name: string;
@@ -70,6 +82,9 @@ export interface UserProfile {
   account_number?: string;
   account_number_masked?: string;
   has_bank_account?: boolean;
+  whatsappChannelJoined?: boolean;
+  whatsappChannelUrl?: string;
+  whatsapp_channel?: WhatsappChannelStatus;
 }
 
 export type TransactionType = 'Airtime' | 'Data' | 'Electricity' | 'Cable TV' | 'Exam Token' | 'Wallet Funding' | 'Admin Transfer' | 'A2C' | 'Physical Product';

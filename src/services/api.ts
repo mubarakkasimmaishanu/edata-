@@ -658,4 +658,19 @@ export const api = {
     const query = params.toString() ? '?' + params.toString() : '';
     return request('/price-list' + query);
   },
+
+  // --- Official WhatsApp Channel Tracking ---
+  async getWhatsappChannelStatus(silent = true) {
+    return request('/whatsapp-channel-status', {}, silent);
+  },
+
+  async updateWhatsappChannelStatus(
+    action: 'joined' | 'already_joined' | 'dismissed' | 'shown',
+    source: string = 'banner'
+  ) {
+    return request('/whatsapp-channel-status', {
+      method: 'POST',
+      body: JSON.stringify({ action, source }),
+    }, true);
+  },
 };

@@ -9,11 +9,15 @@
 
 import { api } from '../services/api';
 
+export const DEFAULT_WHATSAPP_CHANNEL_URL =
+  'https://whatsapp.com/channel/0029Vb8iuL2EwEjyycwtNt1a/106';
+
 export interface SupportInfo {
   phone: string;
   email: string;
   address: string;
   whatsapp: string;
+  whatsappChannelUrl?: string;
   chatwoot?: {
     enabled: boolean;
     baseUrl: string;
@@ -31,6 +35,7 @@ export const EMPTY_SUPPORT: SupportInfo = {
   email: '',
   address: '',
   whatsapp: '',
+  whatsappChannelUrl: DEFAULT_WHATSAPP_CHANNEL_URL,
   chatwoot: {
     enabled: true,
     baseUrl: 'https://chat.edata.com.ng',
@@ -48,6 +53,10 @@ export function readCachedSupportInfo(): SupportInfo {
       email: typeof parsed.email === 'string' ? parsed.email : '',
       address: typeof parsed.address === 'string' ? parsed.address : '',
       whatsapp: typeof parsed.whatsapp === 'string' ? parsed.whatsapp : '',
+      whatsappChannelUrl:
+        typeof parsed.whatsappChannelUrl === 'string' && parsed.whatsappChannelUrl.trim()
+          ? parsed.whatsappChannelUrl.trim()
+          : DEFAULT_WHATSAPP_CHANNEL_URL,
       chatwoot: parsed.chatwoot && typeof parsed.chatwoot === 'object' ? {
         enabled: parsed.chatwoot.enabled !== false,
         baseUrl: parsed.chatwoot.baseUrl || 'https://chat.edata.com.ng',
@@ -80,6 +89,10 @@ export async function fetchSupportInfo(): Promise<SupportInfo> {
         email: typeof res.data.email === 'string' ? res.data.email : '',
         address: typeof res.data.address === 'string' ? res.data.address : '',
         whatsapp: typeof res.data.whatsapp === 'string' ? res.data.whatsapp : '',
+        whatsappChannelUrl:
+          typeof res.data.whatsapp_channel_url === 'string' && res.data.whatsapp_channel_url.trim()
+            ? res.data.whatsapp_channel_url.trim()
+            : DEFAULT_WHATSAPP_CHANNEL_URL,
         chatwoot: cw ? {
           enabled: cw.enabled !== false,
           baseUrl: cw.base_url || 'https://chat.edata.com.ng',

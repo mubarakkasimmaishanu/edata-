@@ -12,9 +12,10 @@ interface FundWalletProps {
   setCurrentUser?: React.Dispatch<React.SetStateAction<UserProfile>> | ((user: UserProfile | ((prev: UserProfile) => UserProfile)) => void);
   onBack: () => void;
   onRefreshWallet?: () => void;
+  onFundingCompleted?: () => void;
 }
 
-export default function FundWallet({ currentUser, setCurrentUser, onBack, onRefreshWallet }: FundWalletProps) {
+export default function FundWallet({ currentUser, setCurrentUser, onBack, onRefreshWallet, onFundingCompleted }: FundWalletProps) {
   const toast = useToast();
   const { theme } = useTheme();
   const [fundTab, setFundTab] = useState<'virtual' | 'online' | 'manual'>('virtual');
@@ -417,6 +418,7 @@ export default function FundWallet({ currentUser, setCurrentUser, onBack, onRefr
       setManualRef('');
       setManualSender('');
       if (onRefreshWallet) onRefreshWallet();
+      if (onFundingCompleted) onFundingCompleted();
     } catch (err: any) {
       toast.error(err.message || 'Failed to submit manual funding notification.');
     } finally {
