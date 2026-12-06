@@ -81,6 +81,7 @@ const Notifications = lazyWithRetry(() => import('./components/Notifications'));
 const ServicesCatalog = lazyWithRetry(() => import('./components/ServicesCatalog'));
 const ResellerUpgrade = lazyWithRetry(() => import('./components/ResellerUpgrade'));
 const ReferralScreen = lazyWithRetry(() => import('./components/ReferralScreen'));
+const ReferralRewardsScreen = lazyWithRetry(() => import('./components/ReferralRewardsScreen'));
 const InstallmentPhoneFlow = lazyWithRetry(() => import('./components/physical/InstallmentPhoneFlow'));
 const PrepaidMeterFlow = lazyWithRetry(() => import('./components/physical/PrepaidMeterFlow'));
 const PosDeviceFlow = lazyWithRetry(() => import('./components/physical/PosDeviceFlow'));
@@ -116,6 +117,7 @@ type ActiveView =
   | 'notifications'
   | 'upgrade'
   | 'referral'
+  | 'referral-rewards'
   | 'physical-products'
   | 'prepaid-meter'
   | 'installment-phone'
@@ -166,6 +168,9 @@ function getInitialViewFromUrl(): ActiveView {
       'support': 'support',
       'notifications': 'notifications',
       'referral': 'referral',
+      'referral-rewards': 'referral-rewards',
+      'rewards': 'referral-rewards',
+      'leaderboard': 'referral-rewards',
       'price-list': 'price-list',
       'pricelist': 'price-list',
       'prices': 'price-list',
@@ -1455,7 +1460,7 @@ function MainApp() {
     const knownViews: ActiveView[] = [
       'dashboard', 'services', 'airtime', 'data', 'cable', 'electricity',
       'exams', 'a2c', 'fund', 'history', 'profile', 'support',
-      'notifications', 'upgrade', 'referral',
+      'notifications', 'upgrade', 'referral', 'referral-rewards',
     ];
 
     const tryInAppRoute = (route: string) => {
@@ -2000,6 +2005,14 @@ function MainApp() {
 
                 {activeView === 'referral' && (
                   <ReferralScreen
+                    currentUser={currentUser}
+                    onBack={handleGoBack}
+                    onNavigate={navigateTo}
+                  />
+                )}
+
+                {activeView === 'referral-rewards' && (
+                  <ReferralRewardsScreen
                     currentUser={currentUser}
                     onBack={handleGoBack}
                     onNavigate={navigateTo}

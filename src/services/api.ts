@@ -673,4 +673,60 @@ export const api = {
       body: JSON.stringify({ action, source }),
     }, true);
   },
+
+  // --- Referral & Rewards Programme ---
+  async getReferralRewardsOverview(campaignId?: number | null, silent = false) {
+    const qs = campaignId ? `?campaign_id=${encodeURIComponent(String(campaignId))}` : '';
+    return request(`/referral-rewards/overview${qs}`, {}, silent);
+  },
+
+  async getReferralRewardsLeaderboard(params?: {
+    scope?: 'campaign' | 'all_time';
+    campaign_id?: number | null;
+    page?: number;
+    limit?: number;
+    search?: string;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.scope) qs.append('scope', params.scope);
+    if (params?.campaign_id) qs.append('campaign_id', String(params.campaign_id));
+    if (params?.page) qs.append('page', String(params.page));
+    if (params?.limit) qs.append('limit', String(params.limit));
+    if (params?.search) qs.append('search', params.search);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/referral-rewards/leaderboard${query}`);
+  },
+
+  async getReferralRewardsMyReferrals(params?: {
+    filter?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.filter) qs.append('filter', params.filter);
+    if (params?.page) qs.append('page', String(params.page));
+    if (params?.limit) qs.append('limit', String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/referral-rewards/my-referrals${query}`);
+  },
+
+  async getReferralRewardsPointHistory(params?: {
+    campaign_id?: number | null;
+    event_type?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.campaign_id) qs.append('campaign_id', String(params.campaign_id));
+    if (params?.event_type) qs.append('event_type', params.event_type);
+    if (params?.page) qs.append('page', String(params.page));
+    if (params?.limit) qs.append('limit', String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/referral-rewards/point-history${query}`);
+  },
+
+  async getReferralRewardsCampaignRules(campaignId?: number | null) {
+    const qs = campaignId ? `?campaign_id=${encodeURIComponent(String(campaignId))}` : '';
+    return request(`/referral-rewards/campaign-rules${qs}`);
+  },
 };

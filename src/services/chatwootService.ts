@@ -1,5 +1,6 @@
 // eData Customer Support Chatwoot Live Chat Service
 // Connects to self-hosted Chatwoot instance (https://chat.edata.com.ng)
+import { syncSystemBars } from '../utils/systemBars';
 
 declare global {
   interface Window {
@@ -128,20 +129,18 @@ export function syncChatwootUser(user?: {
 export function restoreAppStatusBar() {
   if (typeof window === 'undefined') return;
   const isDark = document.documentElement.classList.contains('dark');
-  import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
-    StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
-    StatusBar.setBackgroundColor({ color: isDark ? '#0f172a' : '#ffffff' }).catch(() => {});
-  }).catch(() => {});
+  syncSystemBars(isDark ? 'dark' : 'light', { persist: false });
 }
 
 export function openChatwoot() {
   if (typeof window === 'undefined') return;
 
   // Adapt status bar for Chatwoot overlay (crisp white header with dark icons)
-  import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
-    StatusBar.setStyle({ style: Style.Light }).catch(() => {});
-    StatusBar.setBackgroundColor({ color: '#ffffff' }).catch(() => {});
-  }).catch(() => {});
+  syncSystemBars('light', {
+    persist: false,
+    statusBarColor: '#ffffff',
+    navigationBarColor: '#ffffff',
+  });
 
   if (window.$chatwoot) {
     window.$chatwoot.toggle('open');

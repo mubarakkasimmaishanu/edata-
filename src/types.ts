@@ -592,3 +592,200 @@ export interface DashboardSliderItem {
   display_order?: number;
   status?: number;
 }
+
+// ==========================================
+// REFERRAL & REWARDS PROGRAMME TYPES
+// ==========================================
+export interface ReferralCampaignSummary {
+  id: number;
+  name: string;
+  slug: string;
+  status: string;
+  status_label: string;
+  start_date: string;
+  end_date: string;
+  is_running: boolean;
+}
+
+export interface ReferralCampaignDetail {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  banner_url?: string | null;
+  start_date: string;
+  end_date: string;
+  status: string;
+  status_label: string;
+  is_running: boolean;
+  points_direct_referral: number;
+  points_qualifying_transaction: number;
+  points_indirect_referral: number;
+  max_referral_depth: number;
+  require_app_activation: boolean;
+  require_wallet_funding: boolean;
+  min_qualifying_tx_amount: number;
+  max_points_per_user?: number | null;
+  progress_percent: number;
+  seconds_remaining: number;
+  tie_breaking_rule: string;
+}
+
+export interface ReferralCampaignRewardItem {
+  id?: number;
+  rank_position: number;
+  position_label: string;
+  reward_name: string;
+  reward_type: string;
+  reward_value?: number | null;
+  display_value: string;
+  description?: string | null;
+  min_points_required: number;
+  min_direct_referrals_required: number;
+  eligibility_notes?: string | null;
+  fulfillment_status?: string;
+  winner_name?: string | null;
+  is_my_win?: boolean;
+}
+
+export interface ReferralLeaderboardEntry {
+  rank: number | null;
+  user_id: number;
+  display_name: string;
+  initials: string;
+  avatar_url?: string | null;
+  referral_code?: string | null;
+  total_points: number;
+  direct_referrals_count: number;
+  qualifying_transactions_count: number;
+  indirect_referrals_count: number;
+  successful_referrals: number;
+  campaigns_participated_count?: number;
+  campaigns_won_count?: number;
+  total_participants?: number;
+  is_disqualified?: boolean;
+  disqualified_reason?: string | null;
+  last_point_at?: string | null;
+  reward?: {
+    id: number;
+    reward_name: string;
+    reward_type: string;
+    display_value: string;
+  } | null;
+}
+
+export interface ReferralRewardsOverviewData {
+  campaign: ReferralCampaignDetail | null;
+  campaigns: ReferralCampaignSummary[];
+  rewards: ReferralCampaignRewardItem[];
+  my_campaign_stats: {
+    total_points: number;
+    current_rank: number | null;
+    total_participants: number;
+    direct_referrals_count: number;
+    qualifying_transactions_count: number;
+    indirect_referrals_count: number;
+    is_disqualified: boolean;
+    disqualified_reason?: string | null;
+    points_to_top_3?: number | null;
+  } | null;
+  my_all_time_stats: {
+    total_points: number;
+    current_rank: number | null;
+    total_participants: number;
+    direct_referrals_count: number;
+    qualifying_transactions_count: number;
+    indirect_referrals_count: number;
+    campaigns_participated_count: number;
+    campaigns_won_count: number;
+  };
+  referral_info: {
+    referral_code: string;
+    referral_link: string;
+    total_direct_referrals: number;
+    total_indirect_referrals: number;
+    activated_referrals: number;
+    qualified_transactions: number;
+  };
+  top_three_preview: ReferralLeaderboardEntry[];
+}
+
+export interface ReferralLeaderboardData {
+  scope: 'campaign' | 'all_time';
+  campaign: {
+    id: number;
+    name: string;
+    status: string;
+    status_label: string;
+    start_date: string;
+    end_date: string;
+    progress_percent: number;
+    seconds_remaining: number;
+  } | null;
+  entries: ReferralLeaderboardEntry[];
+  total: number;
+  page: number;
+  limit: number;
+  is_snapshot: boolean;
+  my_entry: ReferralLeaderboardEntry;
+}
+
+export interface ReferredNetworkItem {
+  id: number;
+  referred_user_id: number;
+  display_name: string;
+  initials: string;
+  avatar_url?: string | null;
+  masked_email: string;
+  masked_phone: string;
+  generation: number;
+  generation_label: string;
+  status: string;
+  is_suspicious: boolean;
+  app_activated: boolean;
+  wallet_funded: boolean;
+  has_qualifying_tx: boolean;
+  points_earned: number;
+  registered_at: string;
+}
+
+export interface ReferralPointHistoryItem {
+  id: number;
+  campaign_id: number | null;
+  campaign_name: string;
+  event_type: string;
+  event_label: string;
+  points: number;
+  balance_after_campaign: number;
+  balance_after_all_time: number;
+  generation: number;
+  referred_user_name?: string | null;
+  status: string;
+  description: string;
+  reason?: string | null;
+  created_at: string;
+}
+
+export interface ReferralCampaignRulesData {
+  campaign: {
+    id: number;
+    name: string;
+    description?: string | null;
+    start_date: string;
+    end_date: string;
+    status: string;
+    status_label: string;
+  } | null;
+  point_allocation_rules: {
+    level: string;
+    description: string;
+    points: number;
+  }[];
+  objectives: string;
+  eligibility_criteria: string;
+  winner_selection_criteria: string;
+  disqualification_conditions: string;
+  reward_distribution_conditions: string;
+  rules_and_regulations: string;
+  rewards: ReferralCampaignRewardItem[];
+}

@@ -3,7 +3,7 @@ import { UserProfile, Transaction, QuickAction, VirtualAccount, DvaProviderInfo,
 import { formatMoney } from '../utils/formatters';
 import {
   Eye, EyeOff, Plus, RefreshCw, Bell, Smartphone, Wifi, Tv, Lightbulb,
-  BookOpen, Repeat, ArrowRight, ShieldCheck, ChevronRight, Copy, Check, Sparkles, Layers, Headphones, Clock, Gift, User, Sun, Moon, MoreHorizontal, Package, CreditCard, Zap, X
+  BookOpen, Repeat, ArrowRight, ShieldCheck, ChevronRight, Copy, Check, Sparkles, Layers, Headphones, Clock, Gift, Trophy, User, Sun, Moon, MoreHorizontal, Package, CreditCard, Zap, X
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import mtnIcon from '@/assets/icons/mtn.png';
@@ -140,6 +140,8 @@ function renderSliderIcon(iconName?: string) {
       return <Layers className="w-5 h-5 text-white" />;
     case 'user':
       return <User className="w-5 h-5 text-white" />;
+    case 'trophy':
+      return <Trophy className="w-5 h-5 text-white" />;
     case 'gift':
     default:
       return <Gift className="w-5 h-5 text-white" />;
@@ -571,6 +573,7 @@ export default function UserDashboard({
     { id: 'data',              name: 'Data',           icon: Layers,     adminGated: true },
     { id: 'cable',             name: 'Cable TV',       icon: Tv,         adminGated: true },
     { id: 'electricity',       name: 'Electricity',    icon: Lightbulb,  adminGated: true },
+    { id: 'referral-rewards',  name: 'Rewards',        icon: Trophy,     isNew: true },
     { id: 'installment-phone', name: 'Phones',         icon: Smartphone, isNew: true },
     { id: 'pos-device',        name: 'POS',            icon: CreditCard, isNew: true },
     { id: 'prepaid-meter',     name: 'Prepaid Meter',  icon: Zap,        isNew: true },
@@ -590,7 +593,7 @@ export default function UserDashboard({
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col">
       {/* ── 1. Top Header App Bar (Matching Image 1) ── */}
-      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-2xl border-b border-slate-800 px-4 py-2.5 flex items-center justify-between shadow-lg safe-top">
+      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-2xl border-b border-slate-800 px-4 py-2.5 flex items-center justify-between shadow-xs dark:shadow-lg safe-top">
         <div className="flex items-center gap-3">
           {/* User Avatar Circle + Membership Badge Column */}
           <div className="flex flex-col items-center shrink-0">
@@ -605,7 +608,7 @@ export default function UserDashboard({
                   {avatarInitial}
                 </span>
               )}
-              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-sky-500 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8px] font-black text-white">
+              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-sky-500 rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center text-[8px] font-black text-white">
                 ✓
               </span>
             </button>
@@ -657,7 +660,7 @@ export default function UserDashboard({
           >
             <Bell className="w-4.5 h-4.5 text-slate-300" />
             {unreadNotificationsCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[9.5px] font-black min-w-4.5 h-4.5 px-1 rounded-full flex items-center justify-center border border-slate-950 shadow-md font-mono">
+              <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[9.5px] font-black min-w-4.5 h-4.5 px-1 rounded-full flex items-center justify-center border border-white dark:border-slate-950 shadow-md font-mono">
                 {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
               </span>
             )}

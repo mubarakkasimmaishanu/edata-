@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { UserProfile } from '../types';
 import {
   Smartphone, Wifi, Tv, Lightbulb, BookOpen, Repeat, Plus, Headphones,
-  Search, ChevronRight, Sparkles, Layers, ShieldCheck, Zap, Gift, ArrowLeft, Package, CreditCard, Sun
+  Search, ChevronRight, Sparkles, Layers, ShieldCheck, Zap, Gift, Trophy, ArrowLeft, Package, CreditCard, Sun
 } from 'lucide-react';
 import mtnIcon from '@/assets/icons/mtn.png';
 import airtelIcon from '@/assets/icons/airtel.png';
@@ -73,6 +73,7 @@ export default function ServicesCatalog({ currentUser, serviceCategories = [], o
     { id: 'prepaid-meter', name: 'Prepaid Meter', desc: 'DisCo certified 1 Phase, 3 Phase & MD meters', category: 'hardware', icon: Zap },
     { id: 'solar', name: 'Solar & Inverter', desc: 'Hybrid solar inverters, lithium batteries & PV panels', category: 'hardware', icon: Sun, isNew: true },
     // Other
+    { id: 'referral-rewards', name: 'Referral & Rewards', desc: 'Campaigns, points & leaderboard prizes', category: 'telecom', icon: Trophy, isNew: true },
     { id: 'referral', name: 'Referral', desc: 'Invite & earn', category: 'telecom', icon: Gift },
     { id: 'support', name: 'Support', desc: '24/7 help desk', category: 'telecom', icon: Headphones },
   ].filter(tile =>

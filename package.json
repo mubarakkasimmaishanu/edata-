@@ -15,7 +15,7 @@
     "cap:open": "npx cap open android",
     "cap:open:ios": "npx cap open ios",
     "assets:ios": "python scripts/generate_ios_assets.py",
-    "postinstall": "node scripts/patch-google-auth-ios.cjs"
+    "postinstall": "node scripts/patch-google-auth-ios.cjs && node scripts/patch-statusbar-android.cjs"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^10.0.0",

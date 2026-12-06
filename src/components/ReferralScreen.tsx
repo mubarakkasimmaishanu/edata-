@@ -6,7 +6,7 @@ import { api } from '../services/api';
 import { useBackHandler } from '../utils/backHandler';
 import {
   ChevronLeft, Copy, Check, ArrowRight,
-  Users, RefreshCw, Award, TrendingUp, Target, Clock, CheckCircle2, Gift,
+  Users, RefreshCw, Award, TrendingUp, Target, Clock, CheckCircle2, Gift, Trophy,
   Landmark, AlertCircle, ArrowUpRight, DollarSign, Wallet as WalletIcon, Lock, Edit3, ShieldCheck, ChevronDown
 } from 'lucide-react';
 import { FaWhatsapp, FaShareNodes } from 'react-icons/fa6';
@@ -311,6 +311,27 @@ export default function ReferralScreen({ currentUser, onBack, onNavigate }: Refe
       </header>
 
       <main className="flex-1 px-4 py-4 space-y-4">
+        {/* 🏆 Referral & Rewards Leaderboard Entry Banner 🏆 */}
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={() => onNavigate('referral-rewards')}
+            className="hero-wallet-card w-full p-4 rounded-3xl bg-gradient-to-r from-sky-600 to-indigo-700 text-white shadow-lg border border-sky-400/30 flex items-center justify-between gap-3 active:scale-[0.99] transition-transform cursor-pointer text-left"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0">
+                <Trophy className="w-5 h-5 text-amber-300" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[9.5px] font-black uppercase tracking-wider text-sky-200 block">Referral Programme</span>
+                <p className="text-xs font-black text-white truncate">Referral &amp; Rewards Leaderboard</p>
+                <p className="text-[10.5px] text-sky-100 truncate">Earn points, climb ranks &amp; win campaign prizes</p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-white shrink-0" />
+          </button>
+        )}
+
         {/* 🏆 Marketer Profit-Share Live Counter (If Qualified) 🏆 */}
         {profitShare && (
           <div className="bg-slate-800/90 border border-slate-700/80 rounded-3xl p-5 shadow-xl space-y-4">
