@@ -18,6 +18,9 @@ interface AuthPageProps {
   subscribers?: UserProfile[];
 }
 
+const INDEPENDENT_SIGNUP_NOTICE =
+  'You are joining eData independently without any referral. Your prices may be higher than users who joined through a referral.';
+
 export default function AuthPage({
   onLoginSuccess,
   setCurrentUser,
@@ -295,6 +298,10 @@ export default function AuthPage({
         localStorage.setItem('edata_current_user', JSON.stringify(userObj));
         onLoginSuccess(backendRes.data.token);
         toast.success(backendRes.message || 'Google Authentication successful! Welcome.');
+        const indepNotice = (backendRes as any).independent_signup_notice || (backendRes.data as any)?.independent_signup_notice;
+        if (indepNotice) {
+          toast.warning(indepNotice);
+        }
       } else {
         toast.error(backendRes.error || 'Google Authentication failed on server.');
       }
@@ -505,6 +512,10 @@ export default function AuthPage({
         localStorage.setItem('edata_current_user', JSON.stringify(newUserObj));
         onLoginSuccess(res.data.token);
         toast.success(res.message || 'Registration completed successfully! Welcome to eData.');
+        const indepNotice = (res as any).independent_signup_notice || (res.data as any)?.independent_signup_notice;
+        if (indepNotice) {
+          toast.warning(indepNotice);
+        }
         setRegPassword(''); setRegConfirmPassword('');
         clearPendingReferral();
       } else {
@@ -723,6 +734,21 @@ export default function AuthPage({
                         } ${authPromo ? 'border-sky-500/50 bg-sky-500/5' : ''}`}
                       />
                     </div>
+                    {!(authPromo.trim() || getPendingReferral()) && (
+                      <div
+                        id="independent-signup-notice"
+                        className={`px-3.5 py-2.5 rounded-2xl border text-[11px] leading-relaxed font-medium flex items-start gap-2.5 ${
+                          theme === 'light'
+                            ? 'bg-amber-50 border-amber-300 text-amber-950'
+                            : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                        }`}
+                      >
+                        <AlertCircle className={`w-4 h-4 shrink-0 mt-0.5 ${theme === 'light' ? 'text-amber-600' : 'text-amber-400'}`} />
+                        <span>
+                          <strong className="font-bold">Notice:</strong> {INDEPENDENT_SIGNUP_NOTICE}
+                        </span>
+                      </div>
+                    )}
                     {!googleSignInAvailable && (
                       <p className={`text-center text-[11px] leading-snug font-medium pt-0.5 ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
                         By clicking on continue you've agreed to the{' '}
@@ -943,6 +969,14 @@ export default function AuthPage({
                     </button>
                   </div>
                 </div>
+                {!(authPromo.trim() || getPendingReferral()) && (
+                  <div className="px-3.5 py-2.5 rounded-2xl border bg-amber-500/10 border-amber-500/30 text-amber-200 text-[11px] leading-relaxed font-medium flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+                    <span>
+                      <strong className="font-bold">Notice:</strong> {INDEPENDENT_SIGNUP_NOTICE}
+                    </span>
+                  </div>
+                )}
                 <button
                   type="submit"
                   className="w-full bg-sky-500 hover:bg-sky-600 text-white font-extrabold py-3.5 rounded-2xl text-xs uppercase tracking-wider shadow-lg shadow-sky-500/25 active:scale-[0.98] transition-all mt-2 cursor-pointer"
