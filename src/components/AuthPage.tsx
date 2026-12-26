@@ -47,6 +47,9 @@ export default function AuthPage({
     }
   });
   const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showMerchantSkipModal, setShowMerchantSkipModal] = useState(false);
+  const [pendingSkipAction, setPendingSkipAction] = useState<'email' | 'google' | null>(null);
+  const promoInputRef = useRef<HTMLInputElement | null>(null);
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
@@ -196,11 +199,18 @@ export default function AuthPage({
     });
 
   // ─── Google Sign-In Handler ───
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (bypassSkipConfirm = false) => {
     // Prevent duplicate requests and crashes from rapid multiple clicks
     if (isGoogleSubmittingRef.current || googleAuthLoading) {
       return;
     }
+
+    if (isRegistering && !bypassSkipConfirm && !(authPromo.trim() || getPendingReferral())) {
+      setPendingSkipAction('google');
+      setShowMerchantSkipModal(true);
+      return;
+    }
+
     isGoogleSubmittingRef.current = true;
 
     if (!navigator.onLine) {
@@ -395,8 +405,8 @@ export default function AuthPage({
   };
 
   // ─── Register Submit Handler (Step 1) ───
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRegisterSubmit = async (e?: React.FormEvent, bypassSkipConfirm = false) => {
+    if (e) e.preventDefault();
 
     const allowedDomains = [
       'gmail.com', 'googlemail.com',
@@ -411,8 +421,14 @@ export default function AuthPage({
       return;
     }
 
+    const activePromo = authPromo.trim() || getPendingReferral() || undefined;
+    if (!bypassSkipConfirm && !activePromo) {
+      setPendingSkipAction('email');
+      setShowMerchantSkipModal(true);
+      return;
+    }
+
     try {
-      const activePromo = authPromo.trim() || getPendingReferral() || undefined;
       const res = await api.signupRequest(authEmail, activePromo);
       if (res.success) {
         setScreenMode('otp');
@@ -637,7 +653,7 @@ export default function AuthPage({
                   <div className="space-y-2">
                     <button
                       type="button"
-                      onClick={handleGoogleSignIn}
+                      onClick={() => handleGoogleSignIn(false)}
                       disabled={googleAuthLoading || isGoogleSubmittingRef.current}
                       className={`w-full border font-bold py-3.5 rounded-2xl text-sm shadow-xs flex items-center justify-center gap-3 active:scale-[0.98] transition-all cursor-pointer ${
                         theme === 'light'
@@ -708,47 +724,42 @@ export default function AuthPage({
                         }`}
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <label className={`text-xs font-bold block ${theme === 'light' ? 'text-slate-700' : 'text-slate-300'}`}>
-                          Referral / Promo Code <span className={`${theme === 'light' ? 'text-slate-400' : 'text-slate-500'} font-normal`}>(Optional)</span>
+                        <label htmlFor="register-promo" className={`text-xs font-bold block ${theme === 'light' ? 'text-slate-700' : 'text-slate-300'}`}>
+                          Merchant / Referral Code <span className={`${theme === 'light' ? 'text-slate-400' : 'text-slate-500'} font-normal`}>(Optional)</span>
                         </label>
                         {authPromo && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-500 bg-sky-500/10 px-2 py-0.5 rounded-full border border-sky-500/20">
-                            <Check className="w-3 h-3" /> Auto-Applied
+                            <Check className="w-3 h-3" /> Applied
                           </span>
                         )}
                       </div>
                       <input
+                        ref={promoInputRef}
                         type="text"
                         name="promo"
                         id="register-promo"
                         autoComplete="off"
                         value={authPromo}
                         onChange={(e) => setAuthPromo(e.target.value)}
-                        placeholder="e.g. EDATA2026"
+                        placeholder="Enter merchant code (e.g. IBK)"
                         className={`w-full border rounded-2xl px-4 py-3.5 text-sm uppercase transition-all font-mono font-bold focus:outline-none focus:border-[#0284c7] focus:ring-2 focus:ring-sky-500/20 ${
                           theme === 'light'
-                            ? 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 shadow-xs'
-                            : 'bg-slate-950 border-slate-800 text-slate-100 placeholder:text-slate-500'
+                            ? 'bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 placeholder:font-sans placeholder:font-normal placeholder:normal-case shadow-xs'
+                            : 'bg-slate-950 border-slate-800 text-slate-100 placeholder:text-slate-500 placeholder:font-sans placeholder:font-normal placeholder:normal-case'
                         } ${authPromo ? 'border-sky-500/50 bg-sky-500/5' : ''}`}
                       />
-                    </div>
-                    {!(authPromo.trim() || getPendingReferral()) && (
-                      <div
-                        id="independent-signup-notice"
-                        className={`px-3.5 py-2.5 rounded-2xl border text-[11px] leading-relaxed font-medium flex items-start gap-2.5 ${
-                          theme === 'light'
-                            ? 'bg-amber-50 border-amber-300 text-amber-950'
-                            : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                      <p
+                        id="merchant-discount-label"
+                        className={`text-[11.5px] font-semibold flex items-center gap-1.5 px-1 ${
+                          theme === 'light' ? 'text-emerald-700' : 'text-emerald-400'
                         }`}
                       >
-                        <AlertCircle className={`w-4 h-4 shrink-0 mt-0.5 ${theme === 'light' ? 'text-amber-600' : 'text-amber-400'}`} />
-                        <span>
-                          <strong className="font-bold">Notice:</strong> {INDEPENDENT_SIGNUP_NOTICE}
-                        </span>
-                      </div>
-                    )}
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <span>Get up to 20% discount using a merchant code.</span>
+                      </p>
+                    </div>
                     {!googleSignInAvailable && (
                       <p className={`text-center text-[11px] leading-snug font-medium pt-0.5 ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
                         By clicking on continue you've agreed to the{' '}
@@ -1085,6 +1096,80 @@ export default function AuthPage({
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Skip Merchant Code Confirmation Modal ── */}
+      {showMerchantSkipModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="merchant-skip-modal-title"
+          onClick={() => {
+            setShowMerchantSkipModal(false);
+            setPendingSkipAction(null);
+            setTimeout(() => promoInputRef.current?.focus(), 50);
+          }}
+        >
+          <div
+            className={`rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl border cursor-default ${
+              theme === 'light'
+                ? 'bg-white border-slate-200 text-slate-900'
+                : 'bg-slate-900 border-slate-800 text-slate-100'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-2 text-center">
+              <div className={`w-12 h-12 rounded-2xl mx-auto flex items-center justify-center border ${
+                theme === 'light'
+                  ? 'bg-amber-50 border-amber-200 text-amber-600'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+              }`}>
+                <AlertCircle className="w-6 h-6" />
+              </div>
+              <h3 id="merchant-skip-modal-title" className={`text-lg font-black ${theme === 'light' ? 'text-slate-900' : 'text-white'}`}>
+                Do you have a merchant code?
+              </h3>
+              <p className={`text-xs leading-relaxed font-medium ${theme === 'light' ? 'text-slate-600' : 'text-slate-300'}`}>
+                Signing up directly without a merchant code means you will get services at a <strong>higher rate</strong>. Enter a merchant code to get up to <strong>20% discount</strong>.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMerchantSkipModal(false);
+                  setPendingSkipAction(null);
+                  setTimeout(() => promoInputRef.current?.focus(), 50);
+                }}
+                className="w-full bg-[#0284c7] hover:bg-[#0369a1] text-white font-extrabold py-3.5 rounded-2xl text-xs uppercase tracking-wider shadow-lg shadow-sky-600/20 active:scale-[0.98] transition-all cursor-pointer"
+              >
+                Enter Merchant Code
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const action = pendingSkipAction;
+                  setShowMerchantSkipModal(false);
+                  setPendingSkipAction(null);
+                  if (action === 'google') {
+                    handleGoogleSignIn(true);
+                  } else {
+                    handleRegisterSubmit(undefined, true);
+                  }
+                }}
+                className={`w-full font-bold py-3.5 rounded-2xl text-xs transition-colors cursor-pointer border ${
+                  theme === 'light'
+                    ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                    : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+                }`}
+              >
+                Continue Without Code
+              </button>
+            </div>
           </div>
         </div>
       )}

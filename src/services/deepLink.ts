@@ -61,12 +61,37 @@ export function savePendingReferral(code: string): string | null {
 }
 
 /**
- * Get currently stored pending referral code
+ * Get stored active merchant attribution (from /{merchant_slug} QR scan or URL query)
+ */
+export function getStoredMerchantAttribution(): { merchantSlug: string | null; merchantId: string | null } {
+  try {
+    const expRaw = localStorage.getItem('edata_merchant_expires_at');
+    const exp = expRaw ? parseInt(expRaw, 10) : 0;
+    if (exp && !Number.isNaN(exp) && Date.now() >= exp) {
+      return { merchantSlug: null, merchantId: null };
+    }
+    const slug = localStorage.getItem('edata_merchant_slug');
+    const id = localStorage.getItem('edata_merchant_id');
+    return {
+      merchantSlug: slug && slug.trim() ? slug.trim().toUpperCase() : null,
+      merchantId: id && id.trim() ? id.trim() : null,
+    };
+  } catch {
+    return { merchantSlug: null, merchantId: null };
+  }
+}
+
+/**
+ * Get currently stored pending referral or merchant code
  */
 export function getPendingReferral(): string | null {
   if (pendingReferralInMemory) return pendingReferralInMemory;
   try {
-    return localStorage.getItem(PENDING_REFERRAL_KEY);
+    const direct = localStorage.getItem(PENDING_REFERRAL_KEY);
+    if (direct && direct.trim()) return direct.trim().toUpperCase();
+    const { merchantSlug } = getStoredMerchantAttribution();
+    if (merchantSlug) return merchantSlug;
+    return null;
   } catch {
     return null;
   }
@@ -145,18 +170,19 @@ export function extractReferralFromUrl(rawUrl: string): string | null {
       } catch {}
     }
 
-    // 1. Check standard query params: ref or promo_code
-    const matchRef = urlToParse.match(/(?:[?&]|\b)(?:ref|promo_code)=([^&#\s]+)/i);
+    // 1. Check standard query params: ref, promo_code, merchant, or merchant_slug
+    const matchRef = urlToParse.match(/(?:[?&]|\b)(?:ref|promo_code|merchant|merchant_slug)=([^&#\s]+)/i);
     if (matchRef && matchRef[1]) return matchRef[1].trim().toUpperCase();
 
-    // 2. Check utm_campaign fallback (if not generic)
+    // 2. Check utm_campaign fallback (if not generic; strip MRCH_ prefix from merchant stickers)
     const matchUtm = urlToParse.match(/(?:[?&]|\b)utm_campaign=([^&#\s]+)/i);
     if (matchUtm && matchUtm[1] && !matchUtm[1].toLowerCase().includes('google') && !matchUtm[1].toLowerCase().includes('android')) {
-      return matchUtm[1].trim().toUpperCase();
+      const rawUtm = matchUtm[1].trim().toUpperCase();
+      return rawUtm.startsWith('MRCH_') ? rawUtm.slice(5) : rawUtm;
     }
 
-    // 3. Check path pattern like /r/CODE or /join/CODE
-    const pathMatch = urlToParse.match(/\/(?:r|join)\/([A-Za-z0-9_.-]+)/i);
+    // 3. Check path pattern like /r/CODE, /join/CODE, or /m/CODE
+    const pathMatch = urlToParse.match(/\/(?:r|join|m)\/([A-Za-z0-9_.-]+)/i);
     if (pathMatch && pathMatch[1]) {
       return pathMatch[1].trim().toUpperCase();
     }

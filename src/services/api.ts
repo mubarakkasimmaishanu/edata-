@@ -45,6 +45,24 @@ export function setAuthToken(token: string | null) {
   }
 }
 
+function readStoredMerchantContext(): { merchantSlug?: string; merchantId?: string } {
+  try {
+    const expRaw = localStorage.getItem('edata_merchant_expires_at');
+    const exp = expRaw ? parseInt(expRaw, 10) : 0;
+    if (exp && !Number.isNaN(exp) && Date.now() >= exp) {
+      return {};
+    }
+    const slug = localStorage.getItem('edata_merchant_slug');
+    const id = localStorage.getItem('edata_merchant_id');
+    return {
+      ...(slug && slug.trim() ? { merchantSlug: slug.trim().toUpperCase() } : {}),
+      ...(id && id.trim() ? { merchantId: id.trim() } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 async function request(endpoint: string, options: RequestInit = {}, silent: boolean = false) {
   const token = getAuthToken();
 
@@ -69,10 +87,13 @@ async function request(endpoint: string, options: RequestInit = {}, silent: bool
     throw new Error('401 Unauthorized: No authentication token provided.');
   }
 
+  const merchantCtx = readStoredMerchantContext();
   const headers = {
     'Content-Type': 'application/json',
     'X-Platform': getClientPlatform(),
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    ...(merchantCtx.merchantId ? { 'X-Merchant-Id': merchantCtx.merchantId } : {}),
+    ...(merchantCtx.merchantSlug ? { 'X-Merchant-Slug': merchantCtx.merchantSlug } : {}),
     ...(options.headers || {}),
   };
 
@@ -177,7 +198,10 @@ export const api = {
     click_id?: string;
     platform?: string;
   }) {
-    const refCode = params.referral_code || localStorage.getItem('edata_pending_referral') || undefined;
+    const merchantCtx = readStoredMerchantContext();
+    const explicitRef = params.referral_code ? params.referral_code.trim().toUpperCase() : undefined;
+    const useStoredMerchant = !explicitRef || explicitRef === merchantCtx.merchantSlug;
+    const refCode = explicitRef || localStorage.getItem('edata_pending_referral') || merchantCtx.merchantSlug || undefined;
     const installReferrer = params.install_referrer || localStorage.getItem('edata_raw_install_referrer') || undefined;
     const clickId = params.click_id || localStorage.getItem('edata_pending_click_id') || undefined;
 
@@ -185,6 +209,8 @@ export const api = {
       platform: getClientPlatform(),
       ...params,
       ...(refCode ? { referral_code: refCode } : {}),
+      ...(useStoredMerchant && merchantCtx.merchantSlug ? { merchant_slug: merchantCtx.merchantSlug } : {}),
+      ...(useStoredMerchant && merchantCtx.merchantId ? { merchant_id: merchantCtx.merchantId } : {}),
       ...(installReferrer ? { install_referrer: installReferrer } : {}),
       ...(clickId ? { click_id: clickId } : {}),
     };
@@ -408,7 +434,10 @@ export const api = {
   },
 
   async signupRequest(email: string, referralCode?: string, installReferrer?: string, clickId?: string) {
-    const finalRef = referralCode || localStorage.getItem('edata_pending_referral') || undefined;
+    const merchantCtx = readStoredMerchantContext();
+    const explicitRef = referralCode ? referralCode.trim().toUpperCase() : undefined;
+    const useStoredMerchant = !explicitRef || explicitRef === merchantCtx.merchantSlug;
+    const finalRef = explicitRef || localStorage.getItem('edata_pending_referral') || merchantCtx.merchantSlug || undefined;
     const finalInstall = installReferrer || localStorage.getItem('edata_raw_install_referrer') || undefined;
     const finalClick = clickId || localStorage.getItem('edata_pending_click_id') || undefined;
 
@@ -417,6 +446,8 @@ export const api = {
       body: JSON.stringify({
         email,
         referral_code: finalRef,
+        ...(useStoredMerchant && merchantCtx.merchantSlug ? { merchant_slug: merchantCtx.merchantSlug } : {}),
+        ...(useStoredMerchant && merchantCtx.merchantId ? { merchant_id: merchantCtx.merchantId } : {}),
         install_referrer: finalInstall,
         click_id: finalClick,
       }),
@@ -443,7 +474,10 @@ export const api = {
     installReferrer?: string,
     clickId?: string
   ) {
-    const finalRef = referralCode || localStorage.getItem('edata_pending_referral') || undefined;
+    const merchantCtx = readStoredMerchantContext();
+    const explicitRef = referralCode ? referralCode.trim().toUpperCase() : undefined;
+    const useStoredMerchant = !explicitRef || explicitRef === merchantCtx.merchantSlug;
+    const finalRef = explicitRef || localStorage.getItem('edata_pending_referral') || merchantCtx.merchantSlug || undefined;
     const finalInstall = installReferrer || localStorage.getItem('edata_raw_install_referrer') || undefined;
     const finalClick = clickId || localStorage.getItem('edata_pending_click_id') || undefined;
 
@@ -456,6 +490,8 @@ export const api = {
         confirm_password: confirmPassword || password,
         transaction_pin: transactionPin,
         referral_code: finalRef,
+        ...(useStoredMerchant && merchantCtx.merchantSlug ? { merchant_slug: merchantCtx.merchantSlug } : {}),
+        ...(useStoredMerchant && merchantCtx.merchantId ? { merchant_id: merchantCtx.merchantId } : {}),
         firstname,
         lastname,
         phone,
