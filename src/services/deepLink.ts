@@ -120,12 +120,16 @@ export function getRawInstallReferrer(): string | null {
 }
 
 /**
- * Clear pending referral code after successful registration
+ * Clear pending referral & merchant attribution after successful registration
  */
 export function clearPendingReferral(): void {
   pendingReferralInMemory = null;
   try {
     localStorage.removeItem(PENDING_REFERRAL_KEY);
+    localStorage.removeItem('edata_merchant_id');
+    localStorage.removeItem('edata_merchant_slug');
+    localStorage.removeItem('edata_merchant_name');
+    localStorage.removeItem('edata_merchant_expires_at');
   } catch {}
 }
 

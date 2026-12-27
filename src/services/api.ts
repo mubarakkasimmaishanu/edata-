@@ -87,7 +87,9 @@ async function request(endpoint: string, options: RequestInit = {}, silent: bool
     throw new Error('401 Unauthorized: No authentication token provided.');
   }
 
-  const merchantCtx = readStoredMerchantContext();
+  const authEndpoints = ['/signup', '/signup-request', '/signup-verify', '/signup-complete', '/google-auth'];
+  const isAuthSignupEndpoint = authEndpoints.some(p => endpoint === p || endpoint.startsWith(p + '?'));
+  const merchantCtx = isAuthSignupEndpoint ? {} : readStoredMerchantContext();
   const headers = {
     'Content-Type': 'application/json',
     'X-Platform': getClientPlatform(),
